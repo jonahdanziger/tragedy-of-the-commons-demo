@@ -1,51 +1,36 @@
+const MODEL = {
+  outputPerCow: 16,
+  crowdingCost: 0.5,
+  cowCost: 4
+};
+
 const state = {
-  mode: "open",
+  mode: "independent",
   herders: 6,
-  demand: 3,
-  feeOn: true,
-  feeLevel: 2,
-  capOn: true,
-  capLevel: 12
+  feeLevel: optimalFee(6),
+  capLevel: socialOptimum()
 };
-
-const modeCopy = {
-  open: {
-    title: "Open access can reward overuse",
-    text:
-      "With no limits, each herder has a reason to add cows. The grass absorbs the shared cost until it cannot recover fast enough."
-  },
-  fee: {
-    title: "Entry fees can lower demand",
-    text:
-      "When using the field has a price, some extra cows no longer look worth it. This can protect the pasture, but it also raises questions about who can afford access."
-  },
-  cap: {
-    title: "A cow cap protects the shared resource",
-    text:
-      "A cap directly limits total grazing pressure. The pasture stays healthier, but the rule only works if the group can agree on the limit and enforce it."
-  }
-};
-
-const feeLabels = ["Low", "Medium-low", "Medium", "High"];
 
 const controls = {
   panel: document.querySelector(".control-panel"),
   buttons: document.querySelectorAll(".mode-button"),
   herder: document.querySelector("#herder-count"),
   herderOutput: document.querySelector("#herder-output"),
-  demand: document.querySelector("#demand-count"),
-  demandOutput: document.querySelector("#demand-output"),
-  feeToggle: document.querySelector("#fee-toggle"),
   feeLevel: document.querySelector("#fee-level"),
   feeOutput: document.querySelector("#fee-output"),
-  capToggle: document.querySelector("#cap-toggle"),
+  feeHerderOutput: document.querySelector("#fee-herder-output"),
+  optimalFeeOutput: document.querySelector("#optimal-fee-output"),
   capLevel: document.querySelector("#cap-level"),
   capOutput: document.querySelector("#cap-output"),
+  optimalCapOutput: document.querySelector("#optimal-cap-output"),
   healthBar: document.querySelector("#health-bar"),
   healthOutput: document.querySelector("#health-output"),
   cowTotal: document.querySelector("#cow-total"),
+  individualTotal: document.querySelector("#individual-total"),
+  individualEach: document.querySelector("#individual-each"),
+  socialTotal: document.querySelector("#social-total"),
+  socialEach: document.querySelector("#social-each"),
   payoff: document.querySelector("#payoff-output"),
-  outcome: document.querySelector("#outcome-output"),
   fieldGrass: document.querySelector("#field-grass"),
   cowLayer: document.querySelector("#cow-layer"),
   takeawayTitle: document.querySelector("#takeaway-title"),
@@ -56,37 +41,55 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+function socialOptimum() {
+  return (MODEL.outputPerCow - MODEL.cowCost) / (2 * MODEL.crowdingCost);
+}
+
+function individualEquilibriumEach(herders, fee = 0) {
+  const netReturn = MODEL.outputPerCow - MODEL.cowCost - fee;
+  return Math.max(0, netReturn / (MODEL.crowdingCost * (herders + 1)));
+}
+
+function optimalFee(herders) {
+  const netReturn = MODEL.outputPerCow - MODEL.cowCost;
+  return (netReturn * (herders - 1)) / (2 * herders);
+}
+
+function groupPayoff(cows) {
+  const output = MODEL.outputPerCow * cows - MODEL.crowdingCost * cows ** 2;
+  return output - MODEL.cowCost * cows;
+}
+
+function formatNumber(value) {
+  return value.toFixed(1);
+}
+
 function calculateScenario() {
-  const desiredCows = state.herders * state.demand;
-  let actualCows = desiredCows;
-  let privatePayoff = "High";
+  const individualEach = individualEquilibriumEach(state.herders);
+  const individualTotal = individualEach * state.herders;
+  const optimalTotal = socialOptimum();
+  let actualCows = individualTotal;
 
-  if (state.mode === "fee" && state.feeOn) {
-    const demandReduction = state.feeLevel * state.herders;
-    actualCows = clamp(desiredCows - demandReduction, state.herders, desiredCows);
-    privatePayoff = state.feeLevel >= 3 ? "Moderate" : "Good";
+  if (state.mode === "fee") {
+    actualCows = individualEquilibriumEach(state.herders, state.feeLevel) * state.herders;
   }
 
-  if (state.mode === "cap" && state.capOn) {
-    actualCows = Math.min(desiredCows, state.capLevel);
-    privatePayoff = actualCows < desiredCows ? "Limited" : "Good";
+  if (state.mode === "cap") {
+    actualCows = Math.min(individualTotal, state.capLevel);
   }
 
-  const sustainableCows = 12;
-  const pressure = actualCows / sustainableCows;
+  const pressure = actualCows / optimalTotal;
   const health = clamp(Math.round(112 - pressure * 45), 8, 96);
-
-  let outcome = "Healthy";
-  if (health < 35) outcome = "Depleted";
-  else if (health < 62) outcome = "Strained";
-  else if (health < 78) outcome = "Recovering";
 
   return {
     actualCows,
-    desiredCows,
     health,
-    outcome,
-    privatePayoff
+    individualEach,
+    individualTotal,
+    optimalEach: optimalTotal / state.herders,
+    optimalFee: optimalFee(state.herders),
+    optimalTotal,
+    payoff: groupPayoff(actualCows)
   };
 }
 
@@ -108,7 +111,7 @@ function grassBackground(health) {
 
 function renderCows(count) {
   controls.cowLayer.replaceChildren();
-  const visibleCount = Math.min(count, 30);
+  const visibleCount = Math.min(Math.round(count), 30);
   const columns = Math.ceil(Math.sqrt(visibleCount * 1.4));
 
   for (let index = 0; index < visibleCount; index += 1) {
@@ -125,9 +128,38 @@ function renderCows(count) {
   }
 }
 
+function takeawayCopy(scenario) {
+  const actual = formatNumber(scenario.actualCows);
+  const optimum = formatNumber(scenario.optimalTotal);
+
+  if (state.mode === "fee") {
+    const fee = formatNumber(state.feeLevel);
+    const target = formatNumber(scenario.optimalFee);
+    const isOptimal = Math.abs(state.feeLevel - scenario.optimalFee) < 0.06;
+    return {
+      title: isOptimal ? `The optimal fee produces ${optimum} cows` : `A fee of ${fee} produces ${actual} cows`,
+      text: `For ${state.herders} herders, the optimal fee is ${target} per cow. It aligns each herder's best response with the ${optimum}-cow social optimum.`
+    };
+  }
+
+  if (state.mode === "cap") {
+    const cap = formatNumber(state.capLevel);
+    const isOptimal = Math.abs(state.capLevel - scenario.optimalTotal) < 0.06;
+    return {
+      title: isOptimal ? `The optimal cap is ${optimum} cows` : `A cap of ${cap} allows ${actual} cows`,
+      text: `Setting the cap at ${optimum} directly implements the herd size that maximizes the group's total payoff.`
+    };
+  }
+
+  return {
+    title: `Individual choice leads to ${formatNumber(scenario.individualTotal)} cows`,
+    text: `The group's total payoff is highest at ${optimum} cows. With ${state.herders} herders acting independently, each chooses ${formatNumber(scenario.individualEach)} cows and total use rises above the social optimum.`
+  };
+}
+
 function render() {
   const scenario = calculateScenario();
-  const copy = modeCopy[state.mode];
+  const copy = takeawayCopy(scenario);
 
   controls.panel.dataset.mode = state.mode;
   controls.buttons.forEach((button) => {
@@ -135,14 +167,21 @@ function render() {
   });
 
   controls.herderOutput.value = state.herders;
-  controls.demandOutput.value = state.demand;
-  controls.feeOutput.value = feeLabels[state.feeLevel - 1];
-  controls.capOutput.value = state.capLevel;
+  controls.feeLevel.value = state.feeLevel;
+  controls.feeOutput.value = formatNumber(state.feeLevel);
+  controls.feeHerderOutput.textContent = state.herders;
+  controls.optimalFeeOutput.textContent = `${formatNumber(scenario.optimalFee)} per cow`;
+  controls.capLevel.value = state.capLevel;
+  controls.capOutput.value = formatNumber(state.capLevel);
+  controls.optimalCapOutput.textContent = `${formatNumber(scenario.optimalTotal)} cows`;
   controls.healthOutput.textContent = `${scenario.health}%`;
   controls.healthBar.style.width = `${scenario.health}%`;
-  controls.cowTotal.textContent = scenario.actualCows;
-  controls.payoff.textContent = scenario.privatePayoff;
-  controls.outcome.textContent = scenario.outcome;
+  controls.cowTotal.textContent = formatNumber(scenario.actualCows);
+  controls.individualTotal.textContent = `${formatNumber(scenario.individualTotal)} cows`;
+  controls.individualEach.textContent = `${formatNumber(scenario.individualEach)} per herder`;
+  controls.socialTotal.textContent = `${formatNumber(scenario.optimalTotal)} cows`;
+  controls.socialEach.textContent = `${formatNumber(scenario.optimalEach)} per herder`;
+  controls.payoff.textContent = formatNumber(scenario.payoff);
   controls.fieldGrass.style.background = grassBackground(scenario.health);
   controls.takeawayTitle.textContent = copy.title;
   controls.takeawayText.textContent = copy.text;
@@ -159,26 +198,12 @@ controls.buttons.forEach((button) => {
 
 controls.herder.addEventListener("input", (event) => {
   state.herders = Number(event.target.value);
-  render();
-});
-
-controls.demand.addEventListener("input", (event) => {
-  state.demand = Number(event.target.value);
-  render();
-});
-
-controls.feeToggle.addEventListener("change", (event) => {
-  state.feeOn = event.target.checked;
+  state.feeLevel = optimalFee(state.herders);
   render();
 });
 
 controls.feeLevel.addEventListener("input", (event) => {
   state.feeLevel = Number(event.target.value);
-  render();
-});
-
-controls.capToggle.addEventListener("change", (event) => {
-  state.capOn = event.target.checked;
   render();
 });
 

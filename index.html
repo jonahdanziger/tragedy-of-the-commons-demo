@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tragedy of the Commons Demo</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=4">
   </head>
   <body>
     <main class="page-shell">
@@ -49,8 +49,8 @@
             If a resource is easy to protect or charge for, users can be made to
             account for the damage they cause. If one person's use does not
             reduce anyone else's use, there is no depletion problem. Common pool
-            resources sit in the difficult middle: they are open enough to invite
-            many users, but limited enough that total use matters.
+            resources sit in the difficult middle: excluding users is costly or
+            difficult, and the resource is limited enough that total use matters.
           </p>
           <p>
             This creates a gap between the private decision and the shared
@@ -114,9 +114,9 @@
           <h2>Grassland for grazing</h2>
           <p>
             A shared grassland fits the definition well. It can be hard to
-            exclude herders from an open field, especially if the land has long
-            been treated as a community resource. It is also subtractable:
-            every cow eats grass that other cows cannot eat.
+            exclude herders from a large field, and every cow eats grass that
+            other cows cannot eat. Those two features make the grassland a
+            common pool resource.
           </p>
           <p>
             Each herder gets the direct benefit of bringing another cow, while
@@ -161,27 +161,28 @@
 
         <div class="solution-grid">
           <article class="solution-card">
-            <h3>Open access</h3>
+            <h3>Uncoordinated use</h3>
             <p>
-              This is the baseline problem. No one pays for the extra pressure
-              their cows place on the field, so the cost of overgrazing remains
-              external to each herder's decision.
+              This is the baseline problem. Each herder decides how many cows to
+              bring based on their own benefit. Because the cost of thinner grass
+              is spread across everyone, each herder takes only a fraction of
+              that shared cost into account.
             </p>
           </article>
           <article class="solution-card">
-            <h3>Property rights and entry fees</h3>
+            <h3>Entry fees</h3>
             <p>
-              If someone controls access and charges a fee, using the pasture is
-              no longer free at the margin. The fee can make herders internalize
-              some of the cost their cows impose on others.
+              A per-cow fee changes each herder's calculation. Set at the right
+              level, it makes the individually chosen herd size match the herd
+              size that maximizes the group's total payoff.
             </p>
           </article>
           <article class="solution-card">
             <h3>Cow caps</h3>
             <p>
-              A cap limits total grazing directly. Instead of relying on each
-              herder to voluntarily stop, the rule keeps use below the level the
-              grassland can recover from.
+              A cap limits total grazing directly. Set at the socially optimal
+              herd size, it prevents individually reasonable choices from
+              pushing total use beyond the group's best outcome.
             </p>
           </article>
         </div>
@@ -194,16 +195,66 @@
             <h2 id="simulator-title">Change the rules, then watch the pasture respond</h2>
           </div>
           <p>
-            Use the controls to compare open access, an entry fee, and a cow
-            cap. The same grazing demand plays out under different rules.
+            Use the controls to compare uncoordinated use, an entry fee, and a
+            cow cap. Herd size now comes from the production model and each
+            herder's best response, rather than an assumed level of demand.
           </p>
         </div>
+
+        <details class="model-card">
+          <summary>
+            <span class="section-kicker">Production Function</span>
+            <strong id="model-title" class="model-card-title">
+              More cows raise output, but reduce productivity
+            </strong>
+          </summary>
+          <div class="model-details">
+            <p>
+              <strong class="model-equation">Y(X) = 16X - 0.5X<sup>2</sup></strong>
+              gives total output from <em>X</em> cows. Each cow costs 4, so the
+              group maximizes <strong>Y(X) - 4X</strong> at 12 cows.
+            </p>
+            <p>
+              Each herder takes everyone else's cows as given. Their reaction
+              function is
+              <strong class="model-equation">x<sub>i</sub> = max(0, 12 - 0.5X<sub>-i</sub>)</strong>.
+              The resulting individual-choice equilibrium exceeds 12 cows
+              whenever more than one herder uses the pasture.
+            </p>
+          </div>
+        </details>
+
+        <details class="model-explainer">
+          <summary>Why the individual herder does not bear the full social cost</summary>
+          <div class="model-explainer-body">
+            <p>
+              Adding a cow has two effects. It produces more livestock output
+              for the herder who adds it, but it also increases grazing pressure
+              and lowers the productivity of every cow on the pasture. That
+              second effect is spread across all herders.
+            </p>
+            <p>
+              For the group, net payoff is
+              <strong class="model-equation">12X - 0.5X<sup>2</sup></strong>,
+              so the net value of one more cow is
+              <strong class="model-equation">12 - X</strong>. The group stops at
+              12 cows, where another cow would add no net value.
+            </p>
+            <p>
+              An individual herder receives the benefit from their own cow but
+              bears only their share of the productivity loss imposed on the
+              existing herd. The remaining loss falls on everyone else. As a
+              result, each herder's best response permits more grazing than the
+              choice that maximizes the group's total payoff.
+            </p>
+          </div>
+        </details>
 
         <div class="simulator-grid">
           <aside class="control-panel" aria-label="Policy controls">
             <div class="mode-buttons" role="group" aria-label="Policy type">
-              <button class="mode-button active" type="button" data-mode="open">
-                Open Access
+              <button class="mode-button active" type="button" data-mode="independent">
+                Individual Choice
               </button>
               <button class="mode-button" type="button" data-mode="fee">
                 Entry Fee
@@ -219,45 +270,28 @@
               <output id="herder-output" for="herder-count">6</output>
             </label>
 
-            <label class="range-control">
-              <span>Cows each herder wants to bring</span>
-              <input id="demand-count" type="range" min="1" max="5" value="3">
-              <output id="demand-output" for="demand-count">3</output>
-            </label>
-
-            <div class="toggle-row" data-policy="fee">
-              <div>
-                <h3>Entry fee</h3>
-                <p>Charging a fee lowers demand by making each extra cow more costly.</p>
-              </div>
-              <label class="switch">
-                <input id="fee-toggle" type="checkbox" checked>
-                <span></span>
+            <div class="policy-setting" data-policy="fee">
+              <label class="range-control">
+                <span>Fee per cow</span>
+                <input id="fee-level" type="range" min="0" max="12" step="0.1" value="6.7">
+                <output id="fee-output" for="fee-level">6.7</output>
               </label>
+              <p class="policy-target">
+                Optimal fee for <span id="fee-herder-output">6</span> herders:
+                <strong id="optimal-fee-output">6.7 per cow</strong>
+              </p>
             </div>
 
-            <label class="range-control policy-control" data-policy="fee">
-              <span>Fee level</span>
-              <input id="fee-level" type="range" min="1" max="4" value="2">
-              <output id="fee-output" for="fee-level">Medium</output>
-            </label>
-
-            <div class="toggle-row" data-policy="cap">
-              <div>
-                <h3>Cow cap</h3>
-                <p>A cap protects the field by limiting total grazing pressure.</p>
-              </div>
-              <label class="switch">
-                <input id="cap-toggle" type="checkbox" checked>
-                <span></span>
+            <div class="policy-setting" data-policy="cap">
+              <label class="range-control">
+                <span>Total cow cap</span>
+                <input id="cap-level" type="range" min="4" max="24" step="0.5" value="12">
+                <output id="cap-output" for="cap-level">12.0</output>
               </label>
+              <p class="policy-target">
+                Optimal cap: <strong id="optimal-cap-output">12.0 cows</strong>
+              </p>
             </div>
-
-            <label class="range-control policy-control" data-policy="cap">
-              <span>Total cows allowed</span>
-              <input id="cap-level" type="range" min="4" max="24" value="12">
-              <output id="cap-output" for="cap-level">12</output>
-            </label>
           </aside>
 
           <div class="simulation-stage">
@@ -278,24 +312,31 @@
             <div class="metric-grid">
               <div class="metric">
                 <span>Cows grazing</span>
-                <strong id="cow-total">18</strong>
+                <strong id="cow-total">20.6</strong>
               </div>
               <div class="metric">
-                <span>Private payoff</span>
-                <strong id="payoff-output">High</strong>
+                <span>Individual-choice equilibrium</span>
+                <strong id="individual-total">20.6 cows</strong>
+                <small id="individual-each">3.4 per herder</small>
               </div>
               <div class="metric">
-                <span>Shared outcome</span>
-                <strong id="outcome-output">Strained</strong>
+                <span>Social optimum</span>
+                <strong id="social-total">12.0 cows</strong>
+                <small id="social-each">2.0 per herder</small>
+              </div>
+              <div class="metric">
+                <span>Group payoff</span>
+                <strong id="payoff-output">35.3</strong>
               </div>
             </div>
 
             <article class="takeaway-card">
               <p class="section-kicker">What this teaches</p>
-              <h3 id="takeaway-title">Open access can reward overuse</h3>
+              <h3 id="takeaway-title">Individual choice leads to 20.6 cows</h3>
               <p id="takeaway-text">
-                With no limits, each herder has a reason to add cows. The grass
-                absorbs the shared cost until it cannot recover fast enough.
+                The group's total payoff is highest at 12 cows. With 6 herders
+                acting independently, each chooses 3.4 cows and total use rises
+                above the social optimum.
               </p>
             </article>
           </div>
@@ -303,6 +344,6 @@
       </section>
     </main>
 
-    <script src="script.js"></script>
+    <script src="script.js?v=4"></script>
   </body>
 </html>
